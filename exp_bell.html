@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador del Experimento de Bell (Inspirado en Veritasium)</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --panel-bg: #161b22;
+            --text-color: #c9d1d9;
+            --accent-alice: #58a6ff; /* Cyan/Azul */
+            --accent-bob: #f06292;   /* Magenta/Rosa */
+            --entangled-color: #aff5b4; /* Verde neón */
+            --border-color: #30363d;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1, h2 {
+            text-align: center;
+            color: white;
+        }
+
+        #main-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 1000px;
+            gap: 20px;
+        }
+
+        /* --- Panel de Visualización --- */
+        #visual-panel {
+            background-color: var(--panel-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            height: 300px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .detector {
+            width: 80px;
+            height: 120px;
+            border: 3px solid;
+            border-radius: 8px;
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        #detector-alice {
+            border-color: var(--accent-alice);
+            left: 50px;
+        }
+
+        #detector-bob {
+            border-color: var(--accent-bob);
+            right: 50px;
+        }
+
+        .detector-label {
+            position: absolute;
+            top: -25px;
+            font-size: 0.9em;
+        }
+
+        .result-display {
+            font-size: 2em;
+            margin-top: 10px;
+        }
+
+        #source {
+            width: 40px;
+            height: 40px;
+            background-color: var(--entangled-color);
+            border-radius: 50%;
+            box-shadow: 0 0 15px var(--entangled-color);
+            position: relative;
+            z-index: 2;
+        }
+
+        .particle {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            opacity: 0;
+        }
+
+        /* --- Panel de Controles --- */
+        #controls-panel {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        label {
+            font-weight: bold;
+            color: white;
+        }
+
+        .angle-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        button.angle-btn {
+            flex: 1;
+            padding: 10px;
+            background-color: #21262d;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-color);
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button.angle-btn:hover {
+            background-color: #30363d;
+        }
+
+        button.angle-btn.active {
+            background-color: #1f6feb;
+            border-color: #388bfd;
+            color: white;
+        }
+
+        #emit-buttons {
+            display: flex;
+            gap: 10px;
+            grid-column: 1 / -1;
+            margin-top: 10px;
+        }
+
+        button.action-btn {
+            flex: 1;
+            padding: 12px;
+            font-size: 1.1em;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            border: none;
+        }
+
+        #btn-emit-1 { background-color: #238636; color: white; }
+        #btn-emit-1:hover { background-color: #2ea043; }
+
+        #btn-emit-100 { background-color: #d29922; color: #0d1117; }
+        #btn-emit-100:hover { background-color: #e3b341; }
+
+        #btn-reset { background-color: #da3633; color: white; }
+        #btn-reset:hover { background-color: #f85149; }
+
+        /* --- Panel de Estadísticas --- */
+        #stats-panel {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        #total-measurements {
+            font-size: 1.5em;
+            color: white;
+            margin-bottom: 20px;
+        }
+
+        #gauge-container {
+            width: 100%;
+            height: 30px;
+            background-color: #21262d;
+            border-radius: 15px;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        #gauge-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #2ea043 0%, #d29922 50%, #da3633 100%);
+            transition: width 0.3s ease-out;
+        }
+
+        .gauge-marker {
+            position: absolute;
+            top: 0;
+            height: 100%;
+            width: 2px;
+            background-color: white;
+            z-index: 2;
+        }
+
+        .gauge-label {
+            position: absolute;
+            top: -20px;
+            font-size: 0.8em;
+            transform: translateX(-50%);
+            white-space: nowrap;
+        }
+
+        #current-rate-text {
+            margin-top: 10px;
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+
+        /* --- Animación de Partículas --- */
+        @keyframes emitAlice {
+            0% { left: 50%; opacity: 1; background-color: var(--entangled-color); box-shadow: 0 0 10px var(--entangled-color); }
+            90% { left: 90px; opacity: 1; }
+            100% { left: 80px; opacity: 0; background-color: var(--accent-alice); box-shadow: 0 0 15px var(--accent-alice); }
+        }
+
+        @keyframes emitBob {
+            0% { right: 50%; opacity: 1; background-color: var(--entangled-color); box-shadow: 0 0 10px var(--entangled-color); }
+            90% { right: 90px; opacity: 1; }
+            100% { right: 80px; opacity: 0; background-color: var(--accent-bob); box-shadow: 0 0 15px var(--accent-bob); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>Simulador Cuántico: Experimento de Bell</h1>
+    <p style="max-width: 600px; text-align: center; margin-bottom: 20px;">
+        Configura los ángulos de medida de Alice y Bob. Si los ángulos son 
+        <strong>diferentes</strong> (ej: 0° y 120°), la mecánica cuántica predice un 
+        <strong>25% de desacuerdo</strong>, mientras que Einstein predijo al menos un 33%.
+    </p>
+
+    <div id="main-container">
+
+        <div id="visual-panel">
+            <div id="detector-alice" class="detector">
+                <span class="detector-label" style="color: var(--accent-alice)">Alice</span>
+                <span id="angle-alice-display">0°</span>
+                <span id="result-alice" class="result-display">--</span>
+            </div>
+
+            <div id="source"></div>
+            <div id="particle-alice" class="particle"></div>
+            <div id="particle-bob" class="particle"></div>
+
+            <div id="detector-bob" class="detector">
+                <span class="detector-label" style="color: var(--accent-bob)">Bob</span>
+                <span id="angle-bob-display">0°</span>
+                <span id="result-bob" class="result-display">--</span>
+            </div>
+        </div>
+
+        <div id="controls-panel">
+            <div class="control-group">
+                <label>Ángulo de Alice</label>
+                <div class="angle-buttons">
+                    <button class="angle-btn active" onclick="setAngle('alice', 0)">0°</button>
+                    <button class="angle-btn" onclick="setAngle('alice', 120)">120°</button>
+                    <button class="angle-btn" onclick="setAngle('alice', 240)">240°</button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label>Ángulo de Bob</label>
+                <div class="angle-buttons">
+                    <button class="angle-btn active" onclick="setAngle('bob', 0)">0°</button>
+                    <button class="angle-btn" onclick="setAngle('bob', 120)">120°</button>
+                    <button class="angle-btn" onclick="setAngle('bob', 240)">240°</button>
+                </div>
+            </div>
+
+            <div id="emit-buttons">
+                <button id="btn-emit-1" class="action-btn" onclick="emitPair()">Emitir 1 Par</button>
+                <button id="btn-emit-100" class="action-btn" onclick="emitMany(100)">Emitir x100</button>
+                <button id="btn-reset" class="action-btn" onclick="resetSimulation()">Reiniciar</button>
+            </div>
+        </div>
+
+        <div id="stats-panel">
+            <h2>Estadísticas (Ángulos Diferentes)</h2>
+            <div id="total-measurements">Mediciones Válidas: 0</div>
+            
+            <div id="gauge-container">
+                <div id="gauge-bar"></div>
+                
+                <div class="gauge-marker" style="left: 25%;">
+                    <span class="gauge-label" style="color: #aff5b4;">25% (Cuántica)</span>
+                </div>
+                
+                <div class="gauge-marker" style="left: 33.3%;">
+                    <span class="gauge-label" style="color: #f85149;">&gt;33% (Einstein)</span>
+                </div>
+            </div>
+            
+            <div id="current-rate-text">Tasa de Desacuerdo: --</div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Estado de la Simulación ---
+        let state = {
+            aliceAngle: 0,
+            bobAngle: 0,
+            totalValidMeasurements: 0, // Solo cuando los ángulos son DIFERENTES
+            totalDisagreements: 0,
+            isAnimating: false
+        };
+
+        // --- Elementos del DOM ---
+        const els = {
+            angleAlice: document.getElementById('angle-alice-display'),
+            angleBob: document.getElementById('angle-bob-display'),
+            resultAlice: document.getElementById('result-alice'),
+            resultBob: document.getElementById('result-bob'),
+            pAlice: document.getElementById('particle-alice'),
+            pBob: document.getElementById('particle-bob'),
+            statsTotal: document.getElementById('total-measurements'),
+            gaugeBar: document.getElementById('gauge-bar'),
+            rateText: document.getElementById('current-rate-text'),
+            btn1: document.getElementById('btn-emit-1'),
+            btn100: document.getElementById('btn-emit-100')
+        };
+
+        // --- Funciones de Control ---
+        function setAngle(person, angle) {
+            state[`${person}Angle`] = angle;
+            
+            // Actualizar UI
+            els[`angle${person.charAt(0).toUpperCase() + person.slice(1)}`].innerText = `${angle}°`;
+            
+            // Actualizar botones activos
+            const buttons = document.querySelectorAll(`#controls-panel .control-group:nth-child(${person === 'alice' ? 1 : 2}) button`);
+            buttons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function resetSimulation() {
+            state.totalValidMeasurements = 0;
+            state.totalDisagreements = 0;
+            els.resultAlice.innerText = "--";
+            els.resultBob.innerText = "--";
+            updateStatsUI();
+        }
+
+        // --- Lógica Cuántica Central (Strictly Quantum) ---
+        function generateQuantumResults(angleA, angleB) {
+            let aliceResult, bobResult, isDisagreement;
+
+            // 1. Decidir el resultado de Alice de forma aleatoria (50/50)
+            aliceResult = Math.random() < 0.5 ? '+' : '-';
+
+            // 2. Determinar el resultado de Bob basado en la relación cuántica
+            if (angleA === angleB) {
+                // Si miden en el mismo eje, SIEMPRE son opuestos (100% desacuerdo)
+                bobResult = (aliceResult === '+') ? '-' : '+';
+                isDisagreement = true; 
+            } else {
+                // Si miden en ejes diferentes (separados por 120°)
+                // La Mecánica Cuántica predice un 25% de probabilidad de DESACUERDO (opuestos)
+                // y un 75% de probabilidad de ACUERDO (iguales).
+                if (Math.random() < 0.25) {
+                    bobResult = (aliceResult === '+') ? '-' : '+'; // Desacuerdo (opuestos)
+                    isDisagreement = true;
+                } else {
+                    bobResult = aliceResult; // Acuerdo (iguales)
+                    isDisagreement = false;
+                }
+            }
+
+            return { aliceResult, bobResult, isDisagreement };
+        }
+
+        // --- Funciones de Emisión ---
+        function emitPair() {
+            if (state.isAnimating) return;
+            state.isAnimating = true;
+
+            // Bloquear botones
+            els.btn1.disabled = true;
+            els.btn100.disabled = true;
+
+            const results = generateQuantumResults(state.aliceAngle, state.bobAngle);
+
+            // Trigger animaciones CSS
+            els.pAlice.style.animation = 'emitAlice 1s forwards';
+            els.pBob.style.animation = 'emitBob 1s forwards';
+
+            // Mostrar resultados al final de la animación
+            setTimeout(() => {
+                els.resultAlice.innerText = results.aliceResult;
+                els.resultBob.innerText = results.bobResult;
+                
+                // Actualizar estadísticas si los ángulos son diferentes
+                if (state.aliceAngle !== state.bobAngle) {
+                    state.totalValidMeasurements++;
+                    if (results.isDisagreement) state.totalDisagreements++;
+                    updateStatsUI();
+                }
+
+                // Limpiar animación
+                els.pAlice.style.animation = 'none';
+                els.pBob.style.animation = 'none';
+                
+                state.isAnimating = false;
+                els.btn1.disabled = false;
+                els.btn100.disabled = false;
+            }, 1000);
+        }
+
+        function emitMany(count) {
+            if (state.isAnimating) return;
+            
+            // Ocultar resultados visuales antiguos
+            els.resultAlice.innerText = "..";
+            els.resultBob.innerText = "..";
+
+            // Simular rápido sin animación
+            for (let i = 0; i < count; i++) {
+                const results = generateQuantumResults(state.aliceAngle, state.bobAngle);
+                
+                if (state.aliceAngle !== state.bobAngle) {
+                    state.totalValidMeasurements++;
+                    if (results.isDisagreement) state.totalDisagreements++;
+                }
+            }
+            updateStatsUI();
+        }
+
+        // --- Actualización de UI ---
+        function updateStatsUI() {
+            els.statsTotal.innerText = `Mediciones Válidas (Ángulos Dif.): ${state.totalValidMeasurements}`;
+            
+            if (state.totalValidMeasurements === 0) {
+                els.gaugeBar.style.width = '0%';
+                els.rateText.innerText = `Tasa de Desacuerdo: --`;
+                return;
+            }
+
+            const rate = (state.totalDisagreements / state.totalValidMeasurements) * 100;
+            els.gaugeBar.style.width = `${rate}%`;
+            els.rateText.innerText = `Tasa de Desacuerdo: ${rate.toFixed(1)}%`;
+        }
+    </script>
+</body>
+</html>
